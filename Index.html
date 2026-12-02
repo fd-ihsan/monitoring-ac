@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring Kualitas AC</title>
+<style>
+  :root{--bg:#f3f5f9;--card:#fff;--line:#d5dbe6;--pri:#1f5fbf;--ink:#1c2430;--mut:#6b7686;--bad:#c62828;--warn:#e08a00;--ok:#2e7d32}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:#dde3ee;color:var(--ink);font-size:16px}
+  /* Tampilan HP: kolom selebar HP, di tengah kalau dibuka di komputer */
+  #app{max-width:440px;margin:0 auto;min-height:100vh;background:var(--bg)}
+  @media (min-width:700px){#app{box-shadow:0 0 24px rgba(0,0,0,.18)}}
+  header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:17px;margin:0;flex:1}
+  #net{font-size:12px;background:rgba(255,255,255,.2);padding:3px 8px;border-radius:12px;white-space:nowrap}
+  main{padding:12px}
+  [hidden]{display:none!important}
+  button{font:inherit;border:0;border-radius:10px;padding:11px 16px;background:var(--pri);color:#fff;min-height:44px}
+  button.sec{background:#fff;color:var(--pri);border:1px solid var(--pri)}
+  button.big{width:100%;font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  label.f{display:block;font-size:12px;color:var(--mut);margin-bottom:8px}
+  label.f input,label.f select{display:block;width:100%;margin-top:3px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;min-height:44px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+  .item b{display:block}.item small{color:var(--mut)}
+  .tag{font-size:12px;padding:3px 8px;border-radius:10px;background:#e8eefb;color:var(--pri);white-space:nowrap}
+  .tag.ok{background:#e4f3e5;color:var(--ok)}.tag.wait{background:#fff1d6;color:#9a5b00}.tag.off{background:#fde6e6;color:var(--bad)}
+  .tabs{display:flex;gap:6px;margin-bottom:10px}
+  .tabs button{flex:1;background:#fff;color:var(--pri);border:1px solid var(--pri)}
+  .tabs button.on{background:var(--pri);color:#fff}
+  .row{display:grid;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid var(--line)}
+  .row.ac{grid-template-columns:58px 1fr 84px}
+  .row.uk{grid-template-columns:54px 30px 1fr 1fr 1fr}
+  .row b{font-size:15px}
+  .row.empty{opacity:.5;background:#f0f0f0}
+  .row.out{background:#fff3f3}
+  .an{font-weight:600;text-align:center}
+  .in{width:100%;font:inherit;font-size:17px;padding:9px 6px;border:1px solid var(--line);border-radius:8px;min-height:44px;background:#fff}
+  .in.err{border-color:var(--bad);background:#fff0f0}
+  .in.warn{border-color:var(--warn);background:#fff8e6}
+  .k{font-size:13px;display:flex;align-items:center;gap:4px}
+  .k input{width:20px;height:20px}
+  .colh{display:grid;gap:6px;font-size:12px;color:var(--mut);padding:0 4px 4px}
+  .bar{position:sticky;bottom:0;background:var(--bg);padding:8px 0;display:flex;gap:8px}
+  .bar button{flex:1}
+  #toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:20;max-width:90%;text-align:center}
+  #pv{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:30;display:flex;flex-direction:column;padding:10px;gap:8px}
+  #pv .img{flex:1;overflow:auto;background:#fff;border-radius:8px;text-align:center}
+  #pv img{max-width:100%}
+  #pv .btns{display:flex;gap:8px}#pv .btns>*{flex:1;text-align:center}
+  #pv a{background:var(--pri);color:#fff;border-radius:10px;padding:12px;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1 id="ttl">Monitoring Kualitas AC</h1>
+  <span id="net"></span>
+</header>
+
+<!-- BERANDA -->
+<main id="home">
+  <button class="big" id="btnNew">+ Form AC baru (Shift AC)</button>
+  <div class="card" style="margin-top:12px">
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end">
+      <label class="f">Tanggal AC<input type="date" id="fDate"></label>
+      <button class="sec" id="btnAllDate" style="margin-bottom:8px">Semua</button>
+    </div>
+    <div class="g2">
+      <label class="f">Stasiun<select id="fSt"><option value="">Semua</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label class="f">Status<select id="fStat"><option value="">Semua</option><option>AC belum lengkap</option><option>Menunggu ukur</option><option>Selesai</option></select></label>
+    </div>
+  </div>
+  <div id="list"></div>
+  <button class="sec big" id="btnRef">Muat ulang daftar</button>
+</main>
+
+<!-- EDITOR -->
+<main id="editor" hidden>
+  <div class="tabs">
+    <button id="tabAc">1. Data AC</button>
+    <button id="tabUk">2. Pengukuran</button>
+  </div>
+
+  <div id="hAc" class="card">
+    <div class="g2">
+      <label class="f">Tanggal AC<input type="date" data-h="tglAC"></label>
+      <label class="f">Stasiun<select data-h="stasiun"><option value="">Pilih</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    </div>
+    <div class="g2">
+      <label class="f">Deret<select data-h="deret" id="selDeret"></select></label>
+      <label class="f">Blok<select data-h="blok" id="selBlok"></select></label>
+    </div>
+    <div class="g2">
+      <label class="f">Shift<select data-h="shiftAC"><option value="">Pilih</option><option>1</option><option>2</option><option>3</option></select></label>
+      <label class="f">Tim<select data-h="timAC"><option value="">Pilih</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+    </div>
+    <div id="idInfo" style="font-size:13px;color:var(--mut)"></div>
+  </div>
+
+  <div id="hUk" class="card" hidden>
+    <div class="g3">
+      <label class="f">Tanggal ukur<input type="date" data-h="tglUkur"></label>
+      <label class="f">Shift<select data-h="shiftUkur"><option value="">-</option><option>1</option><option>2</option><option>3</option></select></label>
+      <label class="f">Tim<select data-h="timUkur"><option value="">-</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+    </div>
+  </div>
+
+  <div id="gridHead" class="colh"></div>
+  <div id="grid" class="card" style="padding:4px"></div>
+  <div id="counter" style="font-size:13px;color:var(--mut);margin:-4px 0 10px"></div>
+
+  <div id="hSign" class="card" hidden>
+    <label class="f">Petugas monitoring<input data-h="petugas" list="dl-petugas" autocomplete="off"></label>
+    <label class="f">Leader deret<input data-h="leader" list="dl-leader" autocomplete="off"></label>
+    <label class="f">Penyelia<input data-h="penyelia" list="dl-penyelia" autocomplete="off"></label>
+  </div>
+
+  <div class="bar">
+    <button class="sec" id="btnBack">Kembali</button>
+    <button class="sec" id="btnPrint">Cetak JPG</button>
+    <button id="btnSave">Simpan</button>
+  </div>
+</main>
+</div>
+
+<datalist id="dl-petugas"></datalist>
+<datalist id="dl-leader"></datalist><datalist id="dl-penyelia"></datalist>
+
+<div id="toast" hidden></div>
+<div id="pv" hidden>
+  <div class="img" id="pvImg"></div>
+  <div class="btns"><a id="pvDl" download="form.jpg">Unduh JPG</a><button id="pvShare">Bagikan</button><button class="sec" id="pvClose">Tutup</button></div>
+</div>
+<div id="sheetBox" style="position:fixed;left:-10000px;top:0"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+/* ===== Konstanta (samakan dengan Code.gs) ===== */
+const ANODA_MAX = 18, ARUS_MAX = 9.9, DV_MAX = 199, DV_WARN = 50;
+const TARGET_LO = 0.5, TARGET_HI = 1.9;
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+/* Alamat Web app Apps Script (Code.gs, mode API). Isi setelah deploy. */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxbYdX9VlYrMjXOp0lXeNuZMJGPrBwAWbgTLcvqAgo_JK2mTGpSCYyx3Zk3qrZnAvw/exec';
+async function gs(fn, ...a) {
+  let r;
+  try {
+    r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, a }) });
+  } catch (e) { throw new Error('Tidak ada koneksi'); }
+  const j = await r.json().catch(() => { throw new Error('Jawaban server tidak terbaca'); });
+  if (!j.ok) throw new Error(j.error || 'Gagal');
+  return j.data;
+}
+function toast(msg, ms = 2600) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, ms);
+}
+const p2 = n => String(n).padStart(2, '0');
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+function fmtTgl(t) { if (!t) return ''; const [y, m, d] = t.split('-'); return d + '/' + m + '/' + y; }
+
+/* ===== Aturan pot ===== */
+function blokRange(b) { return b === 4 ? [64, 85] : [(b - 1) * 21 + 1, (b - 1) * 21 + 21]; }
+function potList(deret, blok) { const [a, z] = blokRange(blok); const r = []; for (let n = a; n <= z; n++) r.push('R' + (deret + n)); return r; }
+function opsFor(st) { const pl = Math.ceil(st / 2); return { pl, ders: [pl * 200 - 100, pl * 200], bloks: st % 2 ? [1, 2] : [3, 4] }; }
+function makeId(tgl, deret, blok) { return tgl.replace(/-/g, '') + '-' + deret + '-' + blok; }
+function blokLabel(deret, blok) { return (deret / 100) + '-' + blok; }
+
+/* ===== Angka ===== */
+function parseNum(s) {
+  s = String(s == null ? '' : s).trim().replace(',', '.');
+  if (s === '') return null;
+  const n = Number(s); return isNaN(n) ? NaN : n;
+}
+function fmtN(s) { const n = parseNum(s); return n === null || isNaN(n) ? '' : String(n); }
+function blankRow(pot) { return { pot, no: '', kosong: false, arus: '', dv: '', ket: '', km: false }; }
+function rowFromServer(r) {
+  const s = v => v === null || v === undefined ? '' : String(v);
+  const km = !!r.ket && !/^\d*\s*[↑↓]$/.test(r.ket);
+  return { pot: r.pot, no: s(r.no), kosong: !!r.kosong, arus: s(r.arus), dv: s(r.dv), ket: r.ket || '', km };
+}
+
+/* ===== State ===== */
+let S = null;             // form yang sedang dibuka
+let LIST = LS.get('cache_list', { forms: [], names: {} });
+const PREF = LS.get('pref', {});
+
+function newForm() {
+  return { id: '', saved: false, tab: 'ac', rows: [],
+    h: { tglAC: todayStr(), stasiun: '', deret: '', blok: '', shiftAC: '', timAC: '',
+      tglUkur: todayStr(), shiftUkur: '', timUkur: '',
+      petugas: PREF.petugas || '', leader: PREF.leader || '', penyelia: PREF.penyelia || '' } };
+}
+
+/* ===== Validasi ===== */
+function rowErr(r) {
+  const e = { no: '', arus: '', dv: '' };
+  if (r.kosong) return e;
+  if (r.no !== '') { const n = Number(r.no); if (!/^\d+$/.test(r.no) || n < 1 || n > ANODA_MAX) e.no = 'err'; }
+  const a = parseNum(r.arus);
+  if (a !== null && (isNaN(a) || a < 0 || a > ARUS_MAX)) e.arus = 'err';
+  const d = parseNum(r.dv);
+  if (d !== null) { if (isNaN(d) || d < 0 || d > DV_MAX) e.dv = 'err'; else if (d > DV_WARN) e.dv = 'warn'; }
+  return e;
+}
+function outOfTarget(r) { const a = parseNum(r.arus); return !r.kosong && a !== null && !isNaN(a) && (a > TARGET_HI || a < TARGET_LO); }
+function autoKet(r) {
+  if (r.km) return;
+  const a = parseNum(r.arus);
+  if (a !== null && !isNaN(a) && a > TARGET_HI) r.ket = (r.no || '') + '↑';
+  else if (a !== null && !isNaN(a) && a < TARGET_LO) r.ket = (r.no || '') + '↓';
+  else r.ket = '';
+}
+
+/* ===== Draft & antrean offline ===== */
+let draftTimer;
+function scheduleDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 400); }
+function saveDraft(sync) {
+  if (!S || !S.id) return;
+  LS.set('d_' + S.id, { id: S.id, h: S.h, rows: S.rows, saved: S.saved, sync: !!sync, ts: Date.now() });
+}
+function unsyncedDrafts() {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('d_')) { const d = LS.get(k); if (d && !d.sync) out.push(d); } } } catch (e) {}
+  return out;
+}
+function toPayload(d) {
+  const num = v => { const n = parseNum(v); return n === null || isNaN(n) ? null : n; };
+  return { id: d.id, expectNew: !d.saved, h: d.h,
+    rows: d.rows.map(r => ({ pot: r.pot, kosong: !!r.kosong, no: num(r.no), arus: num(r.arus), dv: num(r.dv), ket: r.ket || '' })) };
+}
+let flushing = false;
+async function flushQueue() {
+  if (flushing) return; flushing = true;
+  try {
+    for (const d of unsyncedDrafts()) {
+      if (!d.queued) continue;
+      let r;
+      try { r = await gs('saveForm', toPayload(d)); }
+      catch (e) { if (navigator.onLine) toast('Belum terkirim (' + d.id + '): ' + ((e && e.message) || 'sinyal lemah') + '. Akan dicoba lagi.', 4500); break; }
+      const cur = LS.get('d_' + d.id);
+      if (cur && cur.ts === d.ts) LS.del('d_' + d.id);
+      else if (cur) { cur.saved = true; LS.set('d_' + d.id, cur); }
+      if (S && S.id === d.id) {
+        S.saved = true;
+        if (r.merged && r.form) { S.h = Object.assign({}, S.h, r.form.h); S.rows = r.form.rows.map(rowFromServer); toast('Form ini sudah ada di server, data digabung.', 4000); renderEditor(); }
+        else toast('Tersimpan: ' + r.status);
+      }
+    }
+  } finally { flushing = false; updateNet(); if (!$('#home').hidden) refreshList(); }
+}
+function updateNet() {
+  const q = unsyncedDrafts().filter(d => d.queued).length;
+  $('#net').textContent = (navigator.onLine ? '● Online' : '○ Offline') + (q ? ' · ' + q + ' belum terkirim' : '');
+}
+window.addEventListener('online', () => { updateNet(); flushQueue(); });
+window.addEventListener('offline', updateNet);
+setInterval(() => { if (navigator.onLine) flushQueue(); }, 30000);
+
+/* ===== Beranda ===== */
+function suggestions(names) {
+  ['petugas', 'leader', 'penyelia'].forEach(k => {
+    const set = new Set(names[k] || []); (LS.get('names_' + k, [])).forEach(n => set.add(n));
+    $('#dl-' + k).innerHTML = [...set].sort().map(n => `<option value="${esc(n)}">`).join('');
+  });
+}
+function rememberNames() {
+  ['petugas', 'leader', 'penyelia'].forEach(k => {
+    const v = (S.h[k] || '').trim(); if (!v) return;
+    const a = LS.get('names_' + k, []); if (!a.includes(v)) { a.push(v); LS.set('names_' + k, a); }
+  });
+}
+async function refreshList() {
+  try { LIST = await gs('listForms', $('#fDate').value || ''); LS.set('cache_list', LIST); } catch (e) { toast('Offline: memakai daftar tersimpan'); }
+  suggestions(LIST.names || {}); renderList();
+}
+function statusTag(s) { return s === 'Selesai' ? 'ok' : (s === 'Menunggu ukur' ? 'wait' : ''); }
+function progText(f) {
+  if (f.aktif === null || f.aktif === undefined) return '';
+  return '<small style="display:block">Anoda ' + f.anoda + '/' + f.aktif + ' · Terukur ' + f.ukur + '/' + f.aktif + '</small>';
+}
+function renderList() {
+  const fs = $('#fSt').value, fst = $('#fStat').value, fd = $('#fDate').value;
+  const local = unsyncedDrafts().filter(d => d.queued).map(d => {
+    const act = d.rows.filter(r => !r.kosong);
+    return { id: d.id, tglAC: d.h.tglAC, stasiun: d.h.stasiun, deret: d.h.deret, blok: d.h.blok, timAC: d.h.timAC, shiftAC: d.h.shiftAC,
+      status: 'Belum terkirim', local: true, aktif: act.length, anoda: act.filter(r => r.no !== '').length,
+      ukur: act.filter(r => r.arus !== '' && r.dv !== '').length };
+  });
+  const ids = new Set(local.map(x => x.id));
+  const all = local.concat((LIST.forms || []).filter(f => !ids.has(f.id)))
+    .filter(f => (!fd || f.tglAC === fd) && (!fs || String(f.stasiun) === fs) && (!fst || f.status === fst));
+  $('#list').innerHTML = all.length ? all.map(f => `
+    <div class="item" data-id="${esc(f.id)}"><div><b>Blok ${blokLabel(+f.deret, +f.blok)} · Stasiun ${esc(f.stasiun)}</b>
+    <small>AC ${fmtTgl(f.tglAC)} · Shift ${esc(f.shiftAC)} · Tim ${esc(f.timAC)}</small>${progText(f)}</div>
+    <span class="tag ${f.local ? 'off' : statusTag(f.status)}">${esc(f.status)}</span></div>`).join('')
+    : '<p style="color:var(--mut);text-align:center">' + (fd ? 'Belum ada form pada tanggal ' + fmtTgl(fd) + '.' : 'Belum ada form.') + '</p>';
+}
+$('#list').addEventListener('click', ev => {
+  const it = ev.target.closest('.item'); if (!it) return;
+  const f = (LIST.forms || []).find(x => x.id === it.dataset.id);
+  openForm(it.dataset.id, f && f.status === 'AC belum lengkap' ? 'ac' : 'uk');
+});
+$('#fSt').onchange = $('#fStat').onchange = renderList;
+$('#fDate').onchange = refreshList;
+$('#btnAllDate').onclick = () => { $('#fDate').value = ''; refreshList(); };
+$('#btnRef').onclick = refreshList;
+$('#btnNew').onclick = () => { S = newForm(); showEditor(); renderEditor(); };
+
+/* ===== Buka / muat form ===== */
+async function loadExisting(id) {
+  const d = LS.get('d_' + id);
+  if (d && !d.sync) return { h: d.h, rows: d.rows, saved: d.saved };
+  try {
+    const f = await gs('getForm', id);
+    return f ? { h: f.h, rows: f.rows.map(rowFromServer), saved: true } : null;
+  } catch (e) { toast('Offline: tidak bisa cek form yang sudah ada. Data akan digabung saat terkirim.', 4000); return null; }
+}
+async function openForm(id, tab) {
+  const ex = await loadExisting(id);
+  if (!ex) { toast('Form tidak ditemukan / offline'); return; }
+  S = { id, saved: ex.saved, tab, h: Object.assign(newForm().h, ex.h), rows: ex.rows };
+  showEditor(); renderEditor();
+}
+function showEditor() { $('#home').hidden = true; $('#editor').hidden = false; }
+function showHome() { saveDraft(); $('#editor').hidden = true; $('#home').hidden = false; $('#ttl').textContent = 'Monitoring Kualitas AC'; renderList(); }
+$('#btnBack').onclick = showHome;
+
+/* ===== Editor ===== */
+function fillOptions() {
+  const st = Number(S.h.stasiun);
+  const sd = $('#selDeret'), sb = $('#selBlok');
+  if (!st) { sd.innerHTML = '<option value="">Pilih stasiun dulu</option>'; sb.innerHTML = '<option value="">Pilih stasiun dulu</option>'; return; }
+  const o = opsFor(st);
+  if (!o.ders.map(String).includes(String(S.h.deret))) S.h.deret = '';
+  if (!o.bloks.map(String).includes(String(S.h.blok))) S.h.blok = '';
+  sd.innerHTML = '<option value="">Pilih</option>' + o.ders.map(d => `<option value="${d}">Deret ${d}</option>`).join('');
+  sb.innerHTML = '<option value="">Pilih</option>' + o.bloks.map(b => {
+    const [a, z] = blokRange(b); const d = Number(S.h.deret);
+    return `<option value="${b}">Blok ${b}${d ? ' (R' + (d + a) + '–R' + (d + z) + ')' : ''}</option>`;
+  }).join('');
+  sd.value = S.h.deret; sb.value = S.h.blok;
+}
+function renderEditor() {
+  $$('[data-h]').forEach(el => { if (el.id !== 'selDeret' && el.id !== 'selBlok') el.value = S.h[el.dataset.h] || ''; });
+  fillOptions();
+  const lock = S.saved;
+  ['tglAC', 'stasiun', 'deret', 'blok'].forEach(k => { const el = $(`[data-h="${k}"]`); if (el) el.disabled = lock; });
+  $('#idInfo').textContent = S.id ? 'ID form: ' + S.id + (S.saved ? ' (sudah tersimpan)' : ' (baru)') : 'Pilih tanggal, stasiun, deret dan blok.';
+  setTab(S.tab);
+  const ok = S.h.deret && S.h.blok;
+  $('#ttl').textContent = ok ? 'Blok ' + blokLabel(+S.h.deret, +S.h.blok) + ' · Stasiun ' + S.h.stasiun : 'Form baru';
+}
+function setTab(t) {
+  S.tab = t;
+  $('#tabAc').classList.toggle('on', t === 'ac'); $('#tabUk').classList.toggle('on', t === 'uk');
+  $('#hAc').hidden = t !== 'ac'; $('#hUk').hidden = t !== 'uk'; $('#hSign').hidden = t !== 'uk';
+  renderGrid();
+}
+$('#tabAc').onclick = () => setTab('ac');
+$('#tabUk').onclick = () => setTab('uk');
+
+function rowHTML(r, i) {
+  if (S.tab === 'ac') {
+    const e = rowErr(r);
+    return `<div class="row ac ${r.kosong ? 'empty' : ''}" data-i="${i}"><b>${r.pot}</b>
+      <input class="in ${e.no}" data-f="no" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="next" placeholder="No anoda" value="${esc(r.no)}" ${r.kosong ? 'disabled' : ''}>
+      <label class="k"><input type="checkbox" data-f="kosong" ${r.kosong ? 'checked' : ''}>Kosong</label></div>`;
+  }
+  const e = rowErr(r);
+  if (r.kosong) return `<div class="row uk empty" data-i="${i}"><b>${r.pot}</b><span class="an">–</span><span style="grid-column:3/6;color:var(--mut)">kosong (tidak ada AC)</span></div>`;
+  return `<div class="row uk ${outOfTarget(r) ? 'out' : ''}" data-i="${i}"><b>${r.pot}</b><span class="an">${esc(r.no) || '?'}</span>
+    <input class="in ${e.arus}" data-f="arus" inputmode="decimal" enterkeyhint="next" placeholder="Arus" value="${esc(r.arus)}">
+    <input class="in ${e.dv}" data-f="dv" inputmode="decimal" enterkeyhint="next" placeholder="DV" value="${esc(r.dv)}">
+    <input class="in" data-f="ket" placeholder="Ket" value="${esc(r.ket)}"></div>`;
+}
+function renderGrid() {
+  $('#gridHead').style.gridTemplateColumns = S.tab === 'ac' ? '58px 1fr 84px' : '54px 30px 1fr 1fr 1fr';
+  $('#gridHead').innerHTML = S.tab === 'ac' ? '<span>Pot</span><span>Nomor anoda (1–' + ANODA_MAX + ')</span><span></span>'
+    : '<span>Pot</span><span>No</span><span>Arus</span><span>DV</span><span>Ket</span>';
+  $('#grid').innerHTML = S.rows.length ? S.rows.map(rowHTML).join('') : '<p style="color:var(--mut);padding:10px">Pilih stasiun, deret dan blok untuk memunculkan daftar pot.</p>';
+  updateCounter();
+}
+function updateCounter() {
+  const act = S.rows.filter(r => !r.kosong);
+  if (!S.rows.length) { $('#counter').textContent = ''; return; }
+  const n = S.tab === 'ac' ? act.filter(r => r.no !== '').length : act.filter(r => r.arus !== '' && r.dv !== '').length;
+  $('#counter').textContent = 'Terisi ' + n + ' dari ' + act.length + ' pot aktif' + (S.rows.length - act.length ? ' · ' + (S.rows.length - act.length) + ' kosong' : '');
+}
+function refreshRow(i) {
+  const el = $(`.row[data-i="${i}"]`); if (!el) return; const r = S.rows[i], e = rowErr(r);
+  const set = (f, c) => { const x = el.querySelector(`[data-f="${f}"]`); if (x) x.className = 'in ' + c; };
+  set('no', e.no); set('arus', e.arus); set('dv', e.dv);
+  el.classList.toggle('out', S.tab === 'uk' && outOfTarget(r));
+}
+
+/* input header */
+$('#editor').addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset.h) {
+    S.h[t.dataset.h] = t.value;
+    if (t.dataset.h === 'shiftAC') {
+      // Shift pengukuran otomatis = shift AC berikutnya (1→2, 2→3, 3→1). Tim pengukuran tidak diisi otomatis.
+      S.h.shiftUkur = t.value ? String((+t.value % 3) + 1) : '';
+      const el = $('[data-h="shiftUkur"]'); if (el) el.value = S.h.shiftUkur;
+    }
+    if (['tglAC', 'stasiun', 'deret', 'blok'].includes(t.dataset.h) && !S.saved) identityChanged();
+    else scheduleDraft();
+  }
+});
+async function identityChanged() {
+  fillOptions();
+  const h = S.h;
+  if (!(h.tglAC && h.stasiun && h.deret && h.blok)) { S.id = ''; S.rows = []; renderEditor(); return; }
+  const id = makeId(h.tglAC, +h.deret, +h.blok);
+  if (id === S.id) return;
+  S.id = id;
+  const ex = await loadExisting(id);
+  if (S.id !== id) return;
+  if (ex) { S.h = Object.assign({}, S.h, ex.h); S.rows = ex.rows; S.saved = ex.saved; toast('Form sudah ada, dibuka.'); }
+  else S.rows = potList(+h.deret, +h.blok).map(blankRow);
+  renderEditor(); scheduleDraft();
+}
+
+/* input baris */
+$('#grid').addEventListener('input', ev => {
+  const t = ev.target, row = t.closest('.row'); if (!row) return;
+  const i = +row.dataset.i, f = t.dataset.f, r = S.rows[i];
+  if (f === 'kosong') {
+    r.kosong = t.checked;
+    if (r.kosong) { r.no = ''; r.arus = ''; r.dv = ''; r.ket = ''; r.km = false; }
+    row.outerHTML = rowHTML(r, i);
+  } else if (f === 'no') {
+    t.value = t.value.replace(/\D/g, ''); r.no = t.value; autoKet(r);
+    if (Number(r.no) > ANODA_MAX) toast('No anoda maksimal ' + ANODA_MAX);
+  } else if (f === 'arus' || f === 'dv') {
+    t.value = t.value.replace(/[^0-9.,]/g, ''); r[f] = t.value;
+    if (f === 'arus') { autoKet(r); const k = row.querySelector('[data-f="ket"]'); if (k) k.value = r.ket; }
+    if (f === 'dv' && rowErr(r).dv === 'warn') toast('DV ' + r.dv + ' tinggi untuk anoda baru, cek lagi');
+  } else if (f === 'ket') { r.ket = t.value; r.km = t.value.trim() !== ''; }
+  refreshRow(i); updateCounter(); scheduleDraft();
+});
+/* Enter / tombol "Next" -> pindah kolom berikutnya */
+$('#grid').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter' && ev.keyCode !== 13) return;
+  const t = ev.target;
+  if (!t.matches('input.in') || t.dataset.f === 'ket') return;
+  ev.preventDefault();
+  const list = $$('#grid input.in:not([data-f="ket"]):not(:disabled)');
+  const nx = list[list.indexOf(t) + 1];
+  if (nx) { nx.focus(); if (nx.select) nx.select(); }
+  else { t.blur(); toast('Pot terakhir. Tekan Simpan.'); }
+});
+
+/* ===== Simpan ===== */
+$('#btnSave').onclick = async () => {
+  if (!S.id || !S.rows.length) { toast('Lengkapi tanggal, stasiun, deret, blok dulu'); return; }
+  const h = S.h;
+  if (!h.shiftAC || !h.timAC) { setTab('ac'); toast('Isi shift dan tim AC'); return; }
+  const bad = S.rows.map((r, i) => { const e = rowErr(r); return (e.no === 'err' || e.arus === 'err' || e.dv === 'err') ? r.pot : null; }).filter(Boolean);
+  if (bad.length) { toast('Perbaiki isian merah: ' + bad.slice(0, 4).join(', ') + (bad.length > 4 ? ' ...' : ''), 4500); return; }
+  const act = S.rows.filter(r => !r.kosong);
+  const noKurang = act.filter(r => r.no === '').length;
+  const ukKurang = act.filter(r => r.arus === '' || r.dv === '').length;
+  ['petugas', 'leader', 'penyelia'].forEach(k => { if (h[k]) PREF[k] = h[k]; });
+  LS.set('pref', PREF); rememberNames();
+  LS.set('d_' + S.id, { id: S.id, h: S.h, rows: S.rows, saved: S.saved, sync: false, queued: true, ts: Date.now() });
+  updateNet();
+  let note = '';
+  if (S.tab === 'ac' && noKurang) note = ' (' + noKurang + ' pot belum ada no anoda)';
+  if (S.tab === 'uk' && ukKurang) note = ' (' + ukKurang + ' pot belum diukur)';
+  toast(navigator.onLine ? 'Menyimpan...' + note : 'Offline: tersimpan di HP, dikirim saat online' + note, 3500);
+  flushQueue();
+};
+
+/* ===== Cetak JPG ===== */
+function ketHTML(k) {
+  const m = /^(\d+)\s*([↑↓])$/.exec(k || '');
+  return m ? `<span style="border:1.5px solid #222;padding:0 6px;margin-right:4px">${m[1]}</span><span style="font-size:20px">${m[2]}</span>` : esc(k || '');
+}
+function sheetHTML() {
+  const h = S.h, d = +h.deret, b = +h.blok;
+  const line = '1px solid #5f7fae';
+  const rows = S.rows.map(r => {
+    const no = r.kosong ? '–' : esc(r.no);
+    let ad = '';
+    if (r.kosong) ad = '–'; else { const a = fmtN(r.arus), v = fmtN(r.dv); ad = (a || v) ? (a + ' / ' + v) : ''; }
+    return `<tr style="height:31px"><td style="border:${line};padding:0 8px;text-align:center">${r.pot}</td><td style="border:${line};text-align:center;font-size:18px">${no}</td><td style="border:${line};text-align:center;font-size:17px">${ad}</td><td style="border:${line};padding:0 8px">${r.kosong ? '' : ketHTML(r.ket)}</td></tr>`;
+  }).join('');
+  const th = `style="border:${line};background:#8fb2de;height:34px;font-size:17px;font-weight:600"`;
+  return `<div id="sheet" style="width:794px;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;padding:26px 30px 30px">
+    <div style="text-align:center;font:bold 25px Georgia,'Times New Roman',serif;color:#8b1c1c;margin:8px 0 4px">FORM MONITORING KUALITAS AC</div>
+    <div style="text-align:center;font-size:14px;color:#333;margin-bottom:18px">Stasiun ${esc(h.stasiun)}</div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;line-height:1.55;margin-bottom:12px">
+      <div><div>Tanggal AC: <b>${fmtTgl(h.tglAC)}</b> &nbsp; Shift <b>${esc(h.shiftAC)}</b></div><div>Team: <b>${esc(h.timAC)}</b></div>
+        <div style="display:flex;gap:14px;margin-top:6px"><div><div>Cek Arus Anoda</div><div>Target Arus Anoda</div></div>
+        <div><div>: 0,5-1,9 (1 Shift Setelah AC)</div><div>Jika &gt;2,0 lakukan riset naik</div><div>Jika &lt;0,5 lakukan riset turun</div></div></div></div>
+      <div style="text-align:left;min-width:210px"><div>Tanggal ukur: <b>${fmtTgl(h.tglUkur)}</b> &nbsp; Shift <b>${esc(h.shiftUkur)}</b></div><div>Team: <b>${esc(h.timUkur)}</b></div></div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed">
+      <colgroup><col style="width:18%"><col style="width:26%"><col style="width:28%"><col style="width:28%"></colgroup>
+      <tr><th ${th}>Blok (${blokLabel(d, b)})</th><th ${th}>No Anoda</th><th ${th}>Arus/DV</th><th ${th}>Keterangan</th></tr>${rows}</table>
+    <table style="width:62%;border-collapse:collapse;table-layout:fixed;margin-top:26px;font-size:13px">
+      <tr>${['Petugas', 'Leader deret', 'Penyelia'].map(x => `<th style="border:${line};background:#8fb2de;height:24px;font-weight:600">${x}</th>`).join('')}</tr>
+      <tr style="height:56px">${[h.petugas, h.leader, h.penyelia].map(x => `<td style="border:${line};text-align:center;font-size:15px">${esc(x)}</td>`).join('')}</tr></table></div>`;
+}
+let lastBlob = null, lastName = '', lastUrl = '';
+$('#btnPrint').onclick = async () => {
+  if (!S.rows.length) { toast('Belum ada data untuk dicetak'); return; }
+  if (typeof html2canvas === 'undefined') { toast('Fitur cetak butuh internet (pustaka belum termuat)'); return; }
+  toast('Membuat gambar...', 8000);
+  $('#sheetBox').innerHTML = sheetHTML();
+  // html2canvas tidak cocok dengan CSS zoom (tulisan jadi kecil dan renggang),
+  // jadi zoom layar dimatikan sebentar saat gambar dibuat, lalu dikembalikan.
+  const zoomAsal = document.body.style.zoom;
+  try {
+    document.body.style.zoom = '';
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const c = await html2canvas($('#sheet'), { scale: 2, backgroundColor: '#ffffff', windowWidth: 794, useCORS: true });
+    document.body.style.zoom = zoomAsal;
+    c.toBlob(blob => {
+      lastBlob = blob; lastName = 'AC_' + S.h.tglAC + '_Blok' + blokLabel(+S.h.deret, +S.h.blok) + '.jpg';
+      if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(blob);
+      $('#pvImg').innerHTML = `<img src="${lastUrl}" alt="Form">`;
+      const a = $('#pvDl'); a.href = lastUrl; a.download = lastName;
+      $('#pv').hidden = false; $('#toast').hidden = true;
+    }, 'image/jpeg', 0.92);
+  } catch (e) { document.body.style.zoom = zoomAsal; toast('Gagal membuat gambar: ' + (e.message || e), 4000); }
+  document.body.style.zoom = zoomAsal;
+  $('#sheetBox').innerHTML = '';
+};
+$('#pvClose').onclick = () => $('#pv').hidden = true;
+$('#pvShare').onclick = async () => {
+  try {
+    const f = new File([lastBlob], lastName, { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: lastName });
+    else toast('Bagikan tidak didukung. Tekan lama gambar untuk menyimpan.', 4000);
+  } catch (e) {}
+};
+
+/* ===== Pas layar HP =====
+   Kalau HP membuka halaman dengan lebar "komputer" (tampil kecil dan harus di-zoom),
+   perbesar otomatis supaya kolom 440px memenuhi layar. */
+(function () {
+  try {
+    const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    if (touch && screen.width <= 600 && window.innerWidth > screen.width * 1.3) {
+      document.body.style.zoom = window.innerWidth / 440;
+    }
+  } catch (e) {}
+})();
+
+/* ===== Mulai ===== */
+$('#fDate').value = todayStr();   // daftar awalnya menampilkan form tanggal AC hari ini
+suggestions(LIST.names || {}); renderList(); updateNet(); refreshList(); flushQueue();
+</script>
+</body>
+</html>
